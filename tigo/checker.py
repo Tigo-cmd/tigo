@@ -58,6 +58,9 @@ def check_program(prog: Program) -> None:
         check_type_exists(wf.ret, wf.line)
         check_stmts(prog, wf.body, {k: v for k, v in wf.params}, is_tool=False)
 
+    from .taint import check_taint
+    check_taint(prog)
+
 
 def check_stmts(prog: Program, stmts: list[tuple], scope: dict[str, TypeRef], is_tool: bool) -> None:
     for s in stmts:
@@ -133,6 +136,10 @@ def check_expr(prog: Program, e: tuple, scope: dict[str, TypeRef], is_tool: bool
             check_expr(prog, a, scope, is_tool)
         if fn in ("print", "assert"):
             return TypeRef("void")
+        if fn == "validate":
+            if len(args) != 2:
+                raise TigoError(f"Line {line}: validate() expects 2 args (value, regex), got {len(args)}")
+            return check_expr(prog, args[0], scope, is_tool)
         if fn in prog.tools:
             tdecl = prog.tools[fn]
             if len(args) != len(tdecl.params):

@@ -421,6 +421,11 @@ class Runtime:
             if fn == "print":
                 print(*args)
                 return None
+            if fn == "validate":
+                value, pattern = args[0], str(args[1])
+                if not isinstance(value, (str, int, float)) or isinstance(value, bool) or not re.fullmatch(pattern, str(value)):
+                    raise TigoError(f"Line {line}: validate() rejected {value!r}: it does not fully match {pattern!r}")
+                return value
             if fn == "assert":
                 if not args or not args[0]:
                     raise TigoError(f"Line {line}: AssertError: {args[1] if len(args) > 1 else 'assertion failed'}")

@@ -31,6 +31,6 @@
     { "name": "constant.numeric.currency.tigo", "match": "\\$\\d+(?:\\.\\d+)?" },
     { "name": "constant.numeric.tigo", "match": "\\b\\d+(?:\\.\\d+)?\\b" },
     { "name": "constant.language.boolean.tigo", "match": "\\b(true|false)\\b" },
-    { "name": "support.function.builtin.tigo", "match": "\\b(fs|http|sh|print|assert)\\b" }
+    { "name": "support.function.builtin.tigo", "match": "\\b(fs|http|sh|print|assert|validate)\\b" }
   ]
 }
