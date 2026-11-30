@@ -1,4 +1,5 @@
 """Static type, prompt interpolation, guardrail, and capability checker for Tigo."""
+from .sandbox import parse_sh_pattern
 from .syntax import INTERP_RE, Program, TigoError, TypeRef
 
 VALID_CAPS = {"fs.read", "fs.write", "net", "sh"}
@@ -30,6 +31,13 @@ def check_program(prog: Program) -> None:
                 raise TigoError(f"Line {tool.line}: tool {tool.name!r} uses invalid permission {cap!r}")
             if not pat:
                 raise TigoError(f"Line {tool.line}: tool {tool.name!r} has empty permission pattern")
+            if cap == "sh":
+                try:
+                    parse_sh_pattern(pat)
+                except ValueError as e:
+                    raise TigoError(f"Line {tool.line}: tool {tool.name!r}: {e}") from None
+            if cap.startswith("fs.") and (pat.startswith("/") or ".." in pat.split("/")):
+                raise TigoError(f"Line {tool.line}: tool {tool.name!r}: fs pattern {pat!r} must be a relative path inside the workspace")
         check_stmts(prog, tool.body, {k: v for k, v in tool.params}, is_tool=True)
 
     for ag in prog.agents.values():

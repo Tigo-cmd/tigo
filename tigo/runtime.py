@@ -1,9 +1,10 @@
 """Durable SQLite store, capability sandbox, schema validation, and interpreter runtime."""
 from concurrent.futures import ThreadPoolExecutor
-import fnmatch, json, re, shlex, sqlite3, subprocess, sys, threading, time, urllib.request
+import json, re, shlex, sqlite3, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 from typing import Any, Callable
 from .providers import DEFAULT_STEP_COST, call_provider
+from .sandbox import fs_path_allowed, http_host, legacy_sh_hint, net_host_allowed, sh_argv_allowed
 from .syntax import INTERP_RE, Program, TigoError, TypeRef
 
 
@@ -209,25 +210,49 @@ class Runtime:
         self.step_counter += 1
         return f"{self.key_prefix}{self.step_counter:03d}:{tag}"
 
-    def check_cap(self, cap: str, target: str, line: int) -> None:
+    def check_cap(self, cap: str, target: Any, line: int) -> Any:
+        """Raise unless an active `allow` rule admits `target`. Returns the canonical target that was checked."""
         if self.active_allows is None:
             raise TigoError(f"Line {line}: capability {cap!r} called outside tool")
+        pats = [pat for acap, pat in self.active_allows if acap == cap]
         if cap.startswith("fs."):
             base = Path.cwd().resolve()
-            resolved = (base / target).resolve()
+            resolved = (base / str(target)).resolve()
             try:
-                rel = str(resolved.relative_to(base))
+                rel = resolved.relative_to(base).as_posix()
             except ValueError:
                 raise TigoError(f"Line {line}: sandbox blocked path traversal outside workspace: {target!r}")
-            for acap, pat in self.active_allows:
-                norm_pat = pat[2:] if pat.startswith("./") else pat
-                if acap == cap and (fnmatch.fnmatch(rel, norm_pat) or fnmatch.fnmatch(target, pat)):
-                    return
-        else:
-            for acap, pat in self.active_allows:
-                if acap == cap and fnmatch.fnmatch(target, pat):
-                    return
+            if any(fs_path_allowed(p, rel) for p in pats):
+                return resolved
+        elif cap == "sh":
+            if any(sh_argv_allowed(p, target) for p in pats):
+                return target
+            hint = "".join(dict.fromkeys(legacy_sh_hint(p) for p in pats))
+            raise TigoError(f"Line {line}: sandbox denied sh({shlex.join(target)!r}){hint}")
+        elif cap == "net":
+            if any(net_host_allowed(p, target) for p in pats):
+                return target
         raise TigoError(f"Line {line}: sandbox denied {cap}({target!r})")
+
+    def _http_get(self, url: str, line: int) -> str:
+        """GET with the host allow-list re-checked on every redirect hop."""
+        rt = self
+
+        def host_of(u: str) -> str:
+            try:
+                return http_host(u)
+            except ValueError as e:
+                raise TigoError(f"Line {line}: sandbox denied net: {e}") from None
+
+        class CheckedRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                rt.check_cap("net", host_of(newurl), line)
+                return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+        self.check_cap("net", host_of(url), line)
+        opener = urllib.request.build_opener(CheckedRedirect)
+        with opener.open(url, timeout=10) as resp:
+            return resp.read().decode("utf-8")
 
     def run_workflow(self, name: str, args: dict[str, Any]) -> Any:
         if name not in self.prog.workflows:
@@ -346,26 +371,27 @@ class Runtime:
             target, method = self.eval_expr(e[1], env), e[2]
             args = [self.eval_expr(a, env) for a in e[3]]
             if target == "fs" and method == "read_text":
-                self.check_cap("fs.read", args[0], line)
-                return Path(args[0]).read_text(encoding="utf-8")
+                path = self.check_cap("fs.read", args[0], line)
+                return path.read_text(encoding="utf-8")
             if target == "fs" and method == "write_text":
-                self.check_cap("fs.write", args[0], line)
-                Path(args[0]).parent.mkdir(parents=True, exist_ok=True)
-                Path(args[0]).write_text(str(args[1]), encoding="utf-8")
+                path = self.check_cap("fs.write", args[0], line)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(str(args[1]), encoding="utf-8")
                 return "ok"
             if target == "http" and method == "get":
-                host = urllib.request.urlparse(args[0]).netloc
-                self.check_cap("net", host, line)
-                with urllib.request.urlopen(args[0], timeout=10) as resp:
-                    return resp.read().decode("utf-8")
+                return self._http_get(str(args[0]), line)
             if target == "sh" and method == "run":
-                cmd_str = str(args[0]).strip()
-                self.check_cap("sh", cmd_str, line)
-                argv = shlex.split(cmd_str)
+                try:
+                    argv = shlex.split(str(args[0]))
+                except ValueError as e:
+                    raise TigoError(f"Line {line}: sh.run could not parse command: {e}") from None
                 if len(args) > 1:
                     if not isinstance(args[1], list):
                         raise TigoError(f"Line {line}: sh.run second argument must be a list of strings")
                     argv.extend(str(a) for a in args[1])
+                if not argv:
+                    raise TigoError(f"Line {line}: sh.run called with an empty command")
+                argv = self.check_cap("sh", argv, line)
                 proc = subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
                 return proc.stdout.strip() if proc.returncode == 0 else proc.stderr.strip()
             raise TigoError(f"Line {line}: unknown capability method {target}.{method}")

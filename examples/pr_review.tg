@@ -8,7 +8,7 @@ type PRReview {
 }
 
 tool git_diff(base_ref: string) -> string
-    allow sh("git diff*")
+    allow sh("git diff *")
 {
     return sh.run("git diff ${base_ref}")
 }

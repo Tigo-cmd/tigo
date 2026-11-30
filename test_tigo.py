@@ -143,10 +143,10 @@ Repo: ${bad_ref}
         type Score {
             val: float where val >= 0.0 && val <= 1.0
         }
-        tool run_cmd(cmd: string) -> string allow sh("echo*") {
+        tool run_cmd(cmd: string) -> string allow sh("echo **") {
             return sh.run(cmd)
         }
-        tool safe_echo(msg: string) -> string allow sh("echo") {
+        tool safe_echo(msg: string) -> string allow sh("echo *") {
             return sh.run("echo", [msg])
         }
         agent Scorer { model: "m", budget: $0.02, max_steps: 3 }
@@ -293,6 +293,102 @@ Repo: ${bad_ref}
         self.assertIn("50", outputs)
         self.assertIn("ok", outputs)
         self.assertIn("pong", outputs)
+
+
+class SandboxHardeningTests(unittest.TestCase):
+    """Regression tests for sandbox bypasses: flag injection, unchecked argv, path aliasing, redirects."""
+
+    SRC = """
+    tool diff(ref: string) -> string allow sh("git diff *") { return sh.run("git diff ${ref}") }
+    tool echo_args(m: string) -> string allow sh("echo *") { return sh.run("echo", [m]) }
+    tool rd(p: string) -> string allow fs.read("examples/**") { return fs.read_text(p) }
+    workflow a(ref: string) -> string { return diff(ref) }
+    workflow b(m: string) -> string { return echo_args(m) }
+    workflow c(p: string) -> string { return rd(p) }
+    """
+
+    def _run(self, wf, args, src=None):
+        prog = compile_source(src or self.SRC)
+        with tempfile.TemporaryDirectory() as tmp, DurableStore(f"{tmp}/s.db") as store:
+            return Runtime(prog, store, "r").run_workflow(wf, args)
+
+    def test_sh_pattern_matching(self):
+        from tigo.sandbox import sh_argv_allowed as ok
+        self.assertTrue(ok("git diff --cached", ["git", "diff", "--cached"]))
+        self.assertFalse(ok("git diff --cached", ["git", "diff", "--cached", "x"]))
+        self.assertTrue(ok("git diff *", ["git", "diff", "HEAD~1"]))
+        self.assertFalse(ok("git diff *", ["git", "diff"]))
+        self.assertFalse(ok("git diff *", ["git", "diff", "a", "b"]))
+        self.assertFalse(ok("git diff *", ["git", "diff", "--output=/tmp/x"]))
+        self.assertTrue(ok("git log **", ["git", "log"]))
+        self.assertTrue(ok("git log **", ["git", "log", "a", "b"]))
+        self.assertFalse(ok("git log **", ["git", "log", "a", "-p"]))
+        self.assertTrue(ok("git log --format=*", ["git", "log", "--format=%H"]))
+        self.assertFalse(ok("git diff*", ["git", "diff", "HEAD"]))
+        self.assertFalse(ok("git", ["/usr/bin/git"]))
+
+    def test_flag_injection_through_interpolation_is_denied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = f"{tmp}/pwned.txt"
+            with self.assertRaisesRegex(TigoError, "sandbox denied sh"):
+                self._run("a", {"ref": f"HEAD --output={out}"})
+            self.assertFalse(os.path.exists(out))
+
+    def test_extra_argv_list_is_checked(self):
+        self.assertEqual(self._run("b", {"m": "hello world"}), "hello world")
+        with self.assertRaisesRegex(TigoError, "sandbox denied sh"):
+            self._run("b", {"m": "--version"})
+
+    def test_fs_dotdot_alias_cannot_escape_allowed_dir(self):
+        with self.assertRaisesRegex(TigoError, "sandbox denied fs.read"):
+            self._run("c", {"p": "examples/../tigo/runtime.py"})
+        self.assertIn("TriageBot", self._run("c", {"p": "./examples/../examples/triage.tg"}))
+
+    def test_legacy_pattern_hint(self):
+        src = 'tool t() -> string allow sh("echo*") { return sh.run("echo hi") }\nworkflow w() -> string { return t() }'
+        with self.assertRaisesRegex(TigoError, "did you mean 'echo \\*\\*'"):
+            self._run("w", {}, src)
+
+    def test_checker_rejects_bad_patterns(self):
+        for allow in ('sh("** rm")', 'sh("*")', 'sh("echo \\"unterminated")', 'fs.read("../secrets/*")', 'fs.read("/etc/*")'):
+            with self.subTest(allow=allow), self.assertRaises(TigoError):
+                compile_source(f'tool t() -> string allow {allow} {{ return "" }}')
+
+    def test_http_redirect_to_unlisted_host_is_denied(self):
+        import http.server, threading
+
+        class Redirect(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/ok":
+                    self.send_response(200); self.end_headers(); self.wfile.write(b"fine")
+                else:
+                    self.send_response(302)
+                    self.send_header("Location", f"http://localhost:{self.server.server_port}/ok")
+                    self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Redirect)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_port}"
+        src = """
+        tool get(u: string) -> string allow net("127.0.0.1") { return http.get(u) }
+        tool get_any(u: string) -> string allow net("127.0.0.1"), allow net("localhost") { return http.get(u) }
+        workflow w(u: string) -> string { return get(u) }
+        workflow w2(u: string) -> string { return get_any(u) }
+        """
+        try:
+            with mock.patch.dict(os.environ, {"no_proxy": "*", "NO_PROXY": "*"}):
+                self.assertEqual(self._run("w", {"u": f"{base}/ok"}, src), "fine")
+                with self.assertRaisesRegex(TigoError, "sandbox denied net"):
+                    self._run("w", {"u": f"{base}/redirect"}, src)
+                self.assertEqual(self._run("w2", {"u": f"{base}/redirect"}, src), "fine")
+                with self.assertRaisesRegex(TigoError, "only http"):
+                    self._run("w", {"u": "file:///etc/passwd"}, src)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":
