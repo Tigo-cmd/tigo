@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json, re, shlex, sqlite3, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 from typing import Any, Callable
+from .container import ContainerSpec, engine, engine_available, run_in_container
 from .providers import DEFAULT_STEP_COST, call_provider
 from .sandbox import fs_path_allowed, http_host, legacy_sh_hint, net_host_allowed, sh_argv_allowed
 from .syntax import INTERP_RE, Program, TigoError, TypeRef
@@ -193,6 +194,7 @@ class Runtime:
         mock_llm: Any = None,
         key_prefix: str = "",
         expected_return: TypeRef | None = None,
+        use_containers: bool = True,
     ):
         self.prog = prog
         self.store = store
@@ -203,6 +205,8 @@ class Runtime:
         self.mock_llm = mock_llm
         self.key_prefix = key_prefix
         self.expected_return = expected_return
+        self.use_containers = use_containers
+        self.active_container: ContainerSpec | None = None
         self.step_counter = 0
         self.active_allows: list[tuple[str, str]] | None = None
 
@@ -233,6 +237,21 @@ class Runtime:
             if any(net_host_allowed(p, target) for p in pats):
                 return target
         raise TigoError(f"Line {line}: sandbox denied {cap}({target!r})")
+
+    def _run_argv(self, argv: list[str], line: int) -> subprocess.CompletedProcess:
+        spec = self.active_container
+        if spec is None or not self.use_containers:
+            return subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
+        if not engine_available():
+            raise TigoError(
+                f"Line {line}: this tool runs in container {spec.image!r} but {engine()!r} is not available. "
+                f"Start Docker (or set TIGO_CONTAINER_ENGINE=podman), or re-run with --no-container "
+                f"to run it directly on this machine (unsafe)."
+            )
+        try:
+            return run_in_container(spec, argv, Path.cwd().resolve())
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            raise TigoError(f"Line {line}: container {spec.image!r}: {e}") from None
 
     def _http_get(self, url: str, line: int) -> str:
         """GET with the host allow-list re-checked on every redirect hop."""
@@ -392,8 +411,10 @@ class Runtime:
                 if not argv:
                     raise TigoError(f"Line {line}: sh.run called with an empty command")
                 argv = self.check_cap("sh", argv, line)
-                proc = subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
-                return proc.stdout.strip() if proc.returncode == 0 else proc.stderr.strip()
+                proc = self._run_argv(argv, line)
+                out, err = proc.stdout.strip(), proc.stderr.strip()
+                # Success: stdout (or stderr when a tool, e.g. unittest, reports only there). Failure: stderr.
+                return (out or err) if proc.returncode == 0 else (err or out)
             raise TigoError(f"Line {line}: unknown capability method {target}.{method}")
         if kind == "call":
             fn, args = e[1], [self.eval_expr(a, env) for a in e[2]]
@@ -436,6 +457,7 @@ class Runtime:
                 mock_llm=self.mock_llm,
                 key_prefix=f"{base_key}[{idx}]/",
                 expected_return=elem_tref,
+                use_containers=self.use_containers,
             )
             branch_env = dict(env)
             branch_env[var] = item
@@ -456,14 +478,15 @@ class Runtime:
         if cached is not None:
             return cached
         tenv = {pname: validate_type(self.prog, pt, val, pname) for (pname, pt), val in zip(tool.params, args)}
-        prev, self.active_allows = self.active_allows, tool.allows
+        prev = self.active_allows, self.active_container
+        self.active_allows, self.active_container = tool.allows, tool.container
         try:
             self.exec_block(tool.body, tenv)
             res = None
         except ReturnSignal as r:
             res = validate_type(self.prog, tool.ret, r.val, f"{name}.return")
         finally:
-            self.active_allows = prev
+            self.active_allows, self.active_container = prev
         self.store.save_step(self.run_id, key, "tool", f"{name}({args})", res, 0.0)
         return res
 

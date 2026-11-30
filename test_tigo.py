@@ -391,5 +391,95 @@ class SandboxHardeningTests(unittest.TestCase):
             srv.server_close()
 
 
+def _docker_ready() -> bool:
+    from tigo.container import engine_available
+    return engine_available()
+
+
+class ContainerSandboxTests(unittest.TestCase):
+    """`in container(...)`: parsing, validation, hardened docker argv, and (when Docker is up) real isolation."""
+
+    def test_parse_defaults_and_options(self):
+        prog = compile_source("""
+        tool a() -> string allow sh("ls") in container("alpine:3.20") { return sh.run("ls") }
+        tool b() -> string allow sh("ls") in container("alpine:3.20", network: "bridge", mount: "readwrite",
+            memory: "1g", cpus: 0.5, timeout: 9) { return sh.run("ls") }
+        tool c() -> string allow sh("ls") { return sh.run("ls") }
+        """)
+        a, b = prog.tools["a"].container, prog.tools["b"].container
+        self.assertEqual((a.image, a.network, a.mount, a.memory, a.timeout), ("alpine:3.20", "none", "readonly", "512m", 60))
+        self.assertEqual((b.network, b.mount, b.memory, b.cpus, b.timeout), ("bridge", "readwrite", "1g", 0.5, 9))
+        self.assertIsNone(prog.tools["c"].container)
+
+    def test_invalid_container_options_rejected(self):
+        bad = [
+            'container("alpine", network: "host")',
+            'container("alpine", mount: "rw")',
+            'container("alpine", memory: "lots")',
+            'container("alpine", timeout: 0)',
+            'container("alpine", privileged: "yes")',
+            'container("alpine", timeout: 5, timeout: 6)',
+            'container("--privileged")',
+            'container("")',
+        ]
+        for clause in bad:
+            with self.subTest(clause=clause), self.assertRaises(TigoError):
+                compile_source(f'tool t() -> string allow sh("ls") in {clause} {{ return "" }}')
+
+    def test_docker_argv_is_hardened(self):
+        from tigo.container import ContainerSpec, docker_argv
+        argv = docker_argv(ContainerSpec("alpine:3.20"), ["ls", "-la"], Path("/proj"), "tigo-x")
+        joined = " ".join(argv)
+        for flag in ("--network none", "--cap-drop ALL", "no-new-privileges", "--read-only", "--pids-limit",
+                     "--memory 512m", "target=/workspace,readonly"):
+            self.assertIn(flag, joined)
+        self.assertNotIn("--env-file", joined)
+        self.assertEqual(argv[-4:], ["--", "alpine:3.20", "ls", "-la"])
+        rw = " ".join(docker_argv(ContainerSpec("alpine", mount="readwrite"), ["ls"], Path("/proj"), "n"))
+        self.assertIn("target=/workspace", rw)
+        self.assertNotIn("readonly", rw)
+        none = " ".join(docker_argv(ContainerSpec("alpine", mount="none"), ["ls"], Path("/proj"), "n"))
+        self.assertNotIn("--mount", none)
+
+    SRC = """
+    tool run(cmd: string) -> string allow sh("sh -c *") in container("alpine:3.20", timeout: 20) {
+        return sh.run("sh -c", [cmd])
+    }
+    workflow w(cmd: string) -> string { return run(cmd) }
+    """
+
+    def _run(self, cmd, **kw):
+        prog = compile_source(self.SRC)
+        with tempfile.TemporaryDirectory() as tmp, DurableStore(f"{tmp}/s.db") as store:
+            return Runtime(prog, store, "r", **kw).run_workflow("w", {"cmd": cmd})
+
+    def test_missing_engine_fails_closed(self):
+        with mock.patch.dict(os.environ, {"TIGO_CONTAINER_ENGINE": "tigo-no-such-engine"}):
+            with self.assertRaisesRegex(TigoError, "not available.*--no-container"):
+                self._run("echo hi")
+
+    def test_no_container_runs_on_host(self):
+        with mock.patch.dict(os.environ, {"TIGO_CONTAINER_ENGINE": "tigo-no-such-engine"}):
+            self.assertEqual(self._run("echo host", use_containers=False), "host")
+
+    def test_allow_rules_still_apply_inside_container(self):
+        src = """
+        tool t() -> string allow sh("ls") in container("alpine:3.20") { return sh.run("rm -rf /workspace") }
+        workflow w() -> string { return t() }
+        """
+        with tempfile.TemporaryDirectory() as tmp, DurableStore(f"{tmp}/s.db") as store:
+            with self.assertRaisesRegex(TigoError, "sandbox denied sh"):
+                Runtime(compile_source(src), store, "r").run_workflow("w", {})
+
+    @unittest.skipUnless(_docker_ready(), "Docker is not available")
+    def test_real_container_isolation(self):
+        self.assertEqual(self._run("echo inside"), "inside")
+        self.assertIn("Read-only file system", self._run("touch /workspace/tigo_should_not_exist"))
+        self.assertFalse(Path("tigo_should_not_exist").exists())
+        self.assertNotEqual(self._run("wget -T 3 -q -O- http://example.com >/dev/null 2>&1; echo $?"), "0")
+        with mock.patch.dict(os.environ, {"TIGO_TEST_SECRET": "s3cret"}):
+            self.assertEqual(self._run("echo x${TIGO_TEST_SECRET}x"), "xx")
+
+
 if __name__ == "__main__":
     unittest.main()

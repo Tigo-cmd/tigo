@@ -8,6 +8,7 @@ A minimal language and durable runtime for safe, typed AI agents—focused on **
 - **Multi-Provider Support & Real Token Cost**: Built-in zero-dep HTTP adapters for **OpenAI** (`OPENAI_API_KEY`), **Anthropic** (`ANTHROPIC_API_KEY`), **Google Gemini** (`GEMINI_API_KEY`), and **local Ollama** (`ollama:<model>`, `$0` cost) with automatic `fallback` failover.
 - **Compile-Time Verification (`tigo check`)**: Catches undefined `${variables}` inside prompts, missing agent `budget`/`max_steps`, unknown types, and unguarded I/O before spending a single token.
 - **Capability Sandboxing (`allow`)**: File, network, and shell I/O (`fs.read_text`, `fs.write_text`, `http.get`, `sh.run`) are blocked outside `tool` definitions and restricted to explicit rules (`allow fs.read("examples/**")`, `allow sh("git diff *")`, `allow net("api.github.com")`). Shell rules match the final argument list token by token: `*` is exactly one argument, a trailing `**` is any number of further arguments, and wildcards never match options (arguments starting with `-`), so an interpolated value cannot inject flags like `--output=...`. File paths are resolved before matching (no `..` aliasing), and `http.get` re-checks the host on every redirect.
+- **Container Isolation (`in container(...)`)**: Run a tool's shell commands in a throwaway Docker/Podman container — no network, read-only workspace, no host environment variables (API keys never reach the command), capped memory/CPU/time. `allow` decides *what* may run; the container limits *what it can touch*. See [Container isolation](#container-isolation).
 - **Durable Execution & TTY-Aware Approval (`require approval`)**: Every step is journaled to `.tigo/state.db`. Prompts interactively (`[y/N]`) in a terminal, or pauses durably in CI/`--non-interactive` mode so you can resume via `tigo replay <run_id> --approve` without re-paying for earlier LLM calls.
 - **Concurrent Fan-Out (`parallel for`)**: Run multiple `ask` or tool calls concurrently with deterministic result ordering and thread-safe SQLite checkpoint replay (see [examples/multi_audit.tg](examples/multi_audit.tg)).
 - **Built-in `.tg` Test Runner (`tigo test`) & Multi-file `import`**: Write `test name() { assert(...) }` directly inside `.tg` files.
@@ -40,6 +41,35 @@ python3 -m tigo repl
 # Run Python unit test suite
 python3 test_tigo.py -v
 ```
+
+## Container isolation
+
+Add `in container(...)` to a tool and its `sh.run` commands run in a fresh, locked-down container instead of on your machine:
+
+```
+tool run_test_suite() -> string
+    allow sh("python3 -B test_tigo.py")
+    in container("python:3.12-slim", network: "none", mount: "readonly", memory: "512m", timeout: 120)
+{
+    return sh.run("python3 -B test_tigo.py")
+}
+```
+
+| Option | Default | Values |
+|---|---|---|
+| `network` | `"none"` | `"none"`, `"bridge"` (internet access) |
+| `mount` | `"readonly"` | `"readonly"`, `"readwrite"`, `"none"` — your project at `/workspace` |
+| `memory` | `"512m"` | e.g. `"256m"`, `"2g"` |
+| `cpus` | `1` | e.g. `0.5`, `2` |
+| `timeout` | `60` | seconds; the container is killed when it runs out |
+
+Always on: read-only root filesystem (writable `/tmp` only), all Linux capabilities dropped, no privilege escalation,
+a process limit, your user ID, and **no environment variables from your machine**. `allow` rules are still checked first.
+
+Needs Docker running (or `TIGO_CONTAINER_ENGINE=podman`). If it isn't available, Tigo refuses to run the tool rather than
+silently running it unprotected; pass `--no-container` to `tigo run`/`tigo replay` to run such tools directly on your machine.
+Only shell commands are containerized; `fs.*` and `http.get` keep using their `allow` rules. Try it:
+`python3 -m tigo run examples/sandboxed_tests.tg check_tests`.
 
 ## Editor Support
 VS Code syntax highlighting for `.tg` files is included in `editors/vscode/`.

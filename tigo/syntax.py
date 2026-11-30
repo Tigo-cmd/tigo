@@ -3,6 +3,7 @@ import json, re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from .container import ContainerSpec
 
 TOKEN_SPEC = [
     ("SKIP", r"[ \t\r\n]+|//[^\n]*"),
@@ -88,6 +89,7 @@ class ToolDecl:
     allows: list[tuple[str, str]]
     body: list[Any]
     line: int
+    container: ContainerSpec | None = None
 
 
 @dataclass
@@ -225,7 +227,34 @@ class Parser:
             self.eat(")")
             allows.append((cap, pat))
             self.match(",")
-        return ToolDecl(name, params, ret, allows, self.parse_block(), line)
+        container = self.parse_container_clause() if self.match("in") else None
+        return ToolDecl(name, params, ret, allows, self.parse_block(), line, container)
+
+    def parse_container_clause(self) -> ContainerSpec:
+        """`in container("image", network: "none", mount: "readonly", memory: "512m", cpus: 1, timeout: 60)`"""
+        line = self.eat("container").line
+        self.eat("(")
+        image = self.eat_str()
+        opts: dict[str, Any] = {}
+        while self.match(","):
+            key_tok = self.eat(kind="ID")
+            if key_tok.val in opts:
+                raise TigoError(f"Line {key_tok.line}: duplicate container option {key_tok.val!r}")
+            self.eat(":")
+            t = self.cur()
+            if t.kind in ("STR", "MSTR"):
+                opts[key_tok.val] = self.eat_str()
+            elif t.kind == "INT":
+                opts[key_tok.val] = int(self.eat(kind="INT").val)
+            elif t.kind == "FLOAT":
+                opts[key_tok.val] = float(self.eat(kind="FLOAT").val)
+            else:
+                raise TigoError(f"Line {t.line}: invalid container option value {t.val!r}")
+        self.eat(")")
+        try:
+            return ContainerSpec.from_options(image, opts)
+        except (TypeError, ValueError) as e:
+            raise TigoError(f"Line {line}: {e}") from None
 
     def parse_agent_decl(self) -> AgentDecl:
         line = self.eat("agent").line

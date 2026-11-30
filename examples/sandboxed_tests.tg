@@ -1,0 +1,36 @@
+// Run this repo's test suite inside a locked-down container, then have an AI explain any failures.
+// The container has no network, a read-only view of the project, no API keys, and a 120s time limit,
+// so even a malicious test (or a tricked AI) cannot damage your machine or leak secrets.
+
+type TestReport {
+    passed: bool
+    summary: string
+    likely_causes: list<string>
+}
+
+tool run_test_suite() -> string
+    allow sh("python3 -B test_tigo.py")
+    in container("python:3.12-slim", network: "none", mount: "readonly", memory: "512m", timeout: 120)
+{
+    return sh.run("python3 -B test_tigo.py")
+}
+
+agent TestExplainer {
+    model: "anthropic:claude-haiku-4-5"
+    budget: $0.02
+    max_steps: 2
+    system: """
+You read Python unittest output. Report whether everything passed, summarize it in one sentence,
+and list the most likely root causes of any failures (empty list if all passed).
+"""
+}
+
+workflow check_tests() -> TestReport {
+    let output: string = run_test_suite()
+    let report: TestReport = ask TestExplainer("""
+Here is the test output:
+
+${output}
+""")
+    return report
+}

@@ -77,8 +77,8 @@ def main(argv: list[str] | None = None) -> int:
             "Usage:\n"
             "  tigo check <file.tg>\n"
             "  tigo test <file.tg>\n"
-            "  tigo run <file.tg> [workflow] [key=val ...] [--approve] [--non-interactive]\n"
-            "  tigo replay <run_id> [--approve] [--non-interactive]\n"
+            "  tigo run <file.tg> [workflow] [key=val ...] [--approve] [--non-interactive] [--no-container]\n"
+            "  tigo replay <run_id> [--approve] [--non-interactive] [--no-container]\n"
             "  tigo trace <run_id>\n"
             "  tigo repl"
         )
@@ -134,7 +134,10 @@ def main(argv: list[str] | None = None) -> int:
                     f"{active_file}:{wf_name}:{json.dumps(wf_inputs, sort_keys=True)}:{time.time()}".encode()
                 ).hexdigest()[:10]
                 store.start_run(run_id, active_file, wf_name, wf_inputs)
-                rt = Runtime(prog, store, run_id, approved=approved, interactive=interactive)
+                rt = Runtime(
+                    prog, store, run_id, approved=approved, interactive=interactive,
+                    use_containers="--no-container" not in flags,
+                )
                 out = rt.run_workflow(wf_name, wf_inputs)
                 print(json.dumps({"run_id": run_id, "status": "completed", "result": out}, indent=2))
                 return 0
@@ -150,7 +153,10 @@ def main(argv: list[str] | None = None) -> int:
                 _, active_file, wf_name, args_json, _, _ = row
                 prog = compile_file(active_file)
                 store.set_status(run_id, "running")
-                rt = Runtime(prog, store, run_id, approved=approved, interactive=interactive)
+                rt = Runtime(
+                    prog, store, run_id, approved=approved, interactive=interactive,
+                    use_containers="--no-container" not in flags,
+                )
                 out = rt.run_workflow(wf_name, json.loads(args_json))
                 print(json.dumps({"run_id": run_id, "status": "completed", "result": out}, indent=2))
                 return 0

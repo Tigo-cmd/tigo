@@ -22,7 +22,7 @@
     },
     {
       "name": "keyword.control.tigo",
-      "match": "\\b(import|type|tool|agent|workflow|fn|test|let|if|else|for|parallel|in|return|ask|allow|where|fallback|require|approval)\\b"
+      "match": "\\b(import|type|tool|agent|workflow|fn|test|let|if|else|for|parallel|in|return|ask|allow|where|fallback|require|approval|container)\\b"
     },
     {
       "name": "support.type.primitive.tigo",
