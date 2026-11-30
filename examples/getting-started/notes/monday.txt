@@ -1,0 +1,4 @@
+Monday standup
+- Ada finished the login page
+- Bola is blocked on the database migration
+- Release moved to Friday

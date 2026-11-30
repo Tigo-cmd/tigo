@@ -2,6 +2,8 @@
 
 A minimal language and durable runtime for safe, typed AI agents—focused on **Developer & DevOps automation** (PR reviews, bug triage, repo tasks, CLI workflows). Zero external dependencies (Python 3 standard library + SQLite).
 
+**New here? Start with [GETTING_STARTED.md](GETTING_STARTED.md)**: a 15-minute walkthrough from install to your first safe AI workflow.
+
 ## Features
 
 - **Typed Prompts & Refinement Constraints (`type`, `where`, `ask`, `"""..."""`)**: Multiline prompts return schema-validated objects (including field-level `where` expressions like `risk_score: float where risk_score >= 0.0 && risk_score <= 1.0`) and auto-repair invalid JSON.

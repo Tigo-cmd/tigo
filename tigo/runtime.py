@@ -91,6 +91,21 @@ def type_to_schema_hint(prog: Program, tref: TypeRef | None) -> dict[str, Any]:
     return {"type": "string"}
 
 
+_offline_warned: set[str] = set()
+
+
+def _warn_offline(ag: Any) -> None:
+    """Tell the user (once per agent per process) that answers are placeholders, not real AI output."""
+    if ag.name in _offline_warned:
+        return
+    _offline_warned.add(ag.name)
+    print(
+        f"tigo: no API key found for agent {ag.name!r} ({ag.config.get('model')}); using placeholder answers "
+        f"(offline mode). Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY for real responses.",
+        file=sys.stderr,
+    )
+
+
 class DurableStore:
     def __init__(self, db_path: str = ".tigo/state.db"):
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -515,6 +530,8 @@ class Runtime:
                 raw, step_cost = self.mock_llm(ag.name, history, schema_hint, step), DEFAULT_STEP_COST
             else:
                 res = call_provider(ag, history, schema_hint, expected)
+                if res is None:
+                    _warn_offline(ag)
                 raw, step_cost = res if res is not None else (self._offline_synth(expected), DEFAULT_STEP_COST)
 
             if spent + step_cost > budget:

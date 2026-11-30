@@ -1,0 +1,16 @@
+type Joke {
+    setup: string
+    punchline: string
+}
+
+agent Comedian {
+    model: "anthropic:claude-haiku-4-5"
+    budget: $0.01
+    max_steps: 2
+}
+
+workflow tell_joke(topic: string) -> Joke {
+    let j: Joke = ask Comedian("Tell me a short joke about ${topic}")
+    print("${j.setup} ... ${j.punchline}")
+    return j
+}

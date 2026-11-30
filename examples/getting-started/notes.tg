@@ -1,0 +1,37 @@
+type Summary {
+    title: string
+    summary: string
+    mood: "positive" | "neutral" | "negative"
+}
+
+tool read_notes(path: string) -> string
+    allow fs.read("notes/**")
+{
+    return fs.read_text(path)
+}
+
+tool save_summary(text: string) -> string
+    allow fs.write("notes/summary.md")
+{
+    return fs.write_text("notes/summary.md", text)
+}
+
+agent Summarizer {
+    model: "anthropic:claude-haiku-4-5"
+    budget: $0.02
+    max_steps: 2
+    system: "You summarize meeting notes in two or three short sentences."
+}
+
+workflow summarize(path: string) -> Summary {
+    let notes: string = read_notes(path)
+    let s: Summary = ask Summarizer("Summarize these notes:\n\n${notes}")
+    require approval("Save summary '${s.title}' to notes/summary.md?")
+    save_summary("# ${s.title}\n\n${s.summary}")
+    return s
+}
+
+test summary_has_title() {
+    let s: Summary = summarize("notes/monday.txt")
+    assert(s.title != "", "summary needs a title")
+}

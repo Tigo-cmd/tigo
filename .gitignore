@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 .env
+
+# Output written by examples/getting-started/notes.tg
+examples/getting-started/notes/summary.md
+*.egg-info/
