@@ -1,6 +1,6 @@
 # Live Speech Transcription for Large Audiences — System Design
 
-Working name: **TBD**. Status: draft v2 for review. Last updated: 2026-12-05.
+Working name: **TBD**. Status: draft v3 for review. Last updated: 2026-12-05.
 
 > This product is unrelated to the `tigo` language in this repository. The document lives here only
 > until the product gets its own repository.
@@ -9,6 +9,12 @@ Working name: **TBD**. Status: draft v2 for review. Last updated: 2026-12-05.
 speakers, event hosts), not only lecturers; the session screen is a **group-chat style feed**; joining
 is **instant, with no approval**; **export** (DOCX/PDF) and **AI chat** over past transcripts are core;
 **pricing is deferred**; Wispr Flow findings updated from its official site; Mixlr added as prior art.
+
+**v3 changes:** **only the host speaks** — the audience can only ask questions and raise a hand;
+questions show the asker's **username and profile picture only** (never real identity); the host can
+**lock/open questions** and turn room features on/off; **anyone with an account can create a room**;
+the in-room AI experience is modelled on **Wispr Flow's Notetaker** (live notes, live summary, ask the
+AI in real time). In the app, a live session is called a **room**.
 
 ---
 
@@ -22,7 +28,7 @@ The app lets **any speaker start a live session in one tap, like starting a Zoom
 crowd: *"To follow along and take notes, open the app and join this session."* Everyone in the
 audience joins instantly on their own phone and sees **everything the speaker says appear as messages
 in a group-chat style feed**, like a WhatsApp or Telegram group where only the speaker is talking. Each
-listener can read, save messages, ask questions (anonymously), take notes, get AI summaries, chat with
+listener can read, save messages, ask the host questions (shown by username only), raise a hand, take notes, get AI summaries, chat with
 an AI about what was said, and export it all as a document. After the session, the full transcript and
 recording stay available.
 
@@ -43,6 +49,7 @@ and the audio is clean because it is captured at the source, not by 500 phones f
 
 ### Prior art
 - **Mixlr** (mixlr.com): one-to-many live **audio** broadcasting, used by sports, radio, events and churches (including Nigerian ones, e.g. Dominion City Lagos). Broadcaster pays ($49–$150/month; Enterprise from $199/month); listening is free. It has channel pages, go-live alerts, access codes, recordings and co-hosts — but **no live transcript, AI, notes or anonymous questions.** That gap is this product.
+- **Wispr Flow Notetaker** (meetings): the model for the **in-room AI experience** — it records a meeting, identifies who is speaking, writes notes and a summary as it goes, and lets you **ask questions about the conversation in real time**. We bring that experience to every member of a large audience, from one host's microphone.
 - **Zoom:** the model for how a speaker *starts* a session (one tap, share a link).
 - **WhatsApp / Telegram groups and channels:** the model for how the audience *experiences* it.
 - Single-user lecture recorders (LecturePro AI, Lecture Mate): each listener records on their own phone — poor audio far from the speaker, no shared feed.
@@ -55,25 +62,27 @@ and the audio is clean because it is captured at the source, not by 500 phones f
 3. **Group-chat feed:** speaker's photo and name at the top; what they say pops in as message bubbles in real time.
 4. Live transcript fan-out to 500+ listeners per session, with instant catch-up for late joiners.
 5. Optional live audio for listeners (sub-second delay, so people in the room with earphones don't get an echo).
-6. Multiple speakers per session (co-host, panel), each with their own name and photo on their messages.
-7. Listener actions on any message: **save**, copy, share, add to notes, **ask a question about it**.
-8. **Anonymous questions** to the speaker, with upvotes; the speaker sees a live question queue.
-9. **Past sessions:** full transcript + recording available afterwards; searchable.
-10. **Export** transcript, saved messages and notes as **DOCX** and **PDF** (plus TXT).
-11. **AI:** live summary, end-of-session notes, references, and **chat with the AI about any session**.
-12. Mandatory accounts for everyone (for billing later, abuse control, following speakers).
+6. **Only the host speaks and is transcribed.** The audience cannot talk, post or chat in the room. Their only actions in the room are **ask a question** and **raise a hand**.
+7. Private listener actions on any message (only they see these): **save**, copy, share, add to notes, ask the AI about it.
+8. **Questions** pop up for the host (and the room) showing only the asker's **username and profile picture** — never their real name, email or phone. Upvotes; the host marks questions answered.
+9. **Host controls:** lock/open questions, lock/open raised hands, turn room features on/off, remove a disruptive user, pause, end.
+10. **Past sessions:** full transcript + recording available afterwards; searchable.
+11. **Export** transcript, saved messages and notes as **DOCX** and **PDF** (plus TXT).
+12. **AI, Wispr-Notetaker style:** live notes and "summary so far", ask the AI about what has been said **in real time**, end-of-session notes and references, and AI chat about any past session.
+13. Mandatory accounts for everyone; **anyone with an account can create a room and broadcast.**
 
 **Non-goals (v1)**
 - Video. Slides can come later (speaker uploads a PDF; not streamed video).
 - Translation into Igbo/Yoruba/Hausa/French (strong v2 feature; design leaves room for it).
-- Listener-to-listener group chat (the feed is the speaker's words only; questions go to the speaker). Could be added later as a side tab.
-- Two-way voice (audience speaking into the broadcast).
+- Listener-to-listener chat, or any way for the audience to post in the feed. The feed is the host's words only.
+- Audience voice of any kind (no unmuting, no "bring on stage"). A raised hand is answered in the physical room.
 - **Pricing** — deferred; the design only provides the switches (§10).
 
 **Anti-goals (would be failure even if it "works")**
 - Starting a session takes a speaker more than a few seconds → they stop using it → no sessions exist.
 - Speakers have to approve or manage listeners.
-- Anonymous questions that are not actually anonymous to the speaker and audience.
+- Questions that reveal who really asked them (real name, email, phone).
+- The audience being able to disrupt the room (spam, abuse) with no way for the host to shut it down instantly.
 - Listeners burning large amounts of mobile data just to read text.
 - Transcripts so inaccurate on Nigerian-accented English that people stop trusting them.
 
@@ -117,10 +126,13 @@ The options differ in how **live audio** reaches listeners.
 │  Mic:   🎧 Lapel (BT) ▮▮▮▮▯  │      │  │ code   │  [Share] [Show   │
 │  Who can find it:            │      │  └────────┘   on projector]  │
 │   ◉ Public  ○ Link only      │      │                              │
-│                              │      │  ❓ Questions (12)   ▶        │
+│                              │      │  ❓ Questions (12)  [Open ▾]  │
+│                              │      │  ✋ Hands (3)       [Open ▾]  │
+│                              │      │  ⚙ Room features            │
 │  My channels: CSE 312 ▾      │      │  ⏸ Pause    ■ End session     │
 └──────────────────────────────┘      └──────────────────────────────┘
 ```
+- **Anyone with an account** can do this — no verification or approval needed to broadcast.
 - One tap to go live; title and mic remembered from last time. Can be **scheduled** in advance too.
 - **Public** sessions appear in *Live now* and search. **Link only** sessions are reached only by link/QR/code. Neither requires approval. Optional passcode for link-only sessions (spoken aloud or shown on screen) — still no approval step.
 - **Pause** stops transcription (e.g. private remarks, breaks) without ending the session.
@@ -165,19 +177,59 @@ Tap a session → you're in. First-time visitors from a link/QR sign up in a few
 │ │ sort is n log n, and this is  │ │
 │ │ important for your exam. ⭐    │ │  ← saved by me
 │ └──────────────────────────────┘ │
-│ (👤) Dr. Eze (co-host)   10:05    │
+│ (👤) Dr. Okafor          10:05    │
 │ ┌──────────────────────────────┐ │
-│ │ Let me add one thing on…▍     │ │  ← live, still typing in
+│ │ Now let me show you why…▍     │ │  ← live, still typing in
 │ └──────────────────────────────┘ │
 ├──────────────────────────────────┤
-│ [❓ Ask anonymously] [📝 Notes] [✨ AI] │
+│ [❓ Ask] [✋ Hand] [📝 Notes] [✨ AI] │
 └──────────────────────────────────┘
 ```
+- There is **no text box for posting into the feed**. Only the host's words appear there.
 - Each **message** is one chunk of speech (a sentence or a few, split at natural pauses). The newest message "types in" live, then settles when the speaker pauses.
 - The feed auto-scrolls while you're at the bottom; scroll up to re-read and it stops, with a "↓ 12 new" button to jump back.
-- **Long-press a message:** ⭐ Save · 📝 Add to notes · ❓ Ask about this · 📋 Copy · ↗ Share.
+- **Long-press a message:** ⭐ Save · 📝 Add to notes · ✨ Ask AI about this · ❓ Ask the host about this · 📋 Copy · ↗ Share.
 - **Header:** speaker photo, name, title, listener count, rolling "summary so far", audio toggle.
-- **Bottom bar:** ask a question (anonymous by default), open notes, open AI chat.
+- **Bottom bar:** ask the host a question, raise/lower hand, open notes, open the AI panel. Ask and Hand are greyed out with "Questions are locked" / "Hands are locked" when the host locks them.
+
+### 5.3a Questions and raised hands
+```
+┌──────────────────────────────────┐
+│ Questions (12)        🔓 Open     │
+│                                  │
+│ (🖼) @tobi_cs           ▲ 24      │
+│ Will merge sort be in the exam?  │
+│                                  │
+│ (◯) @quietfox           ▲ 9       │  ← no profile picture: default icon
+│ Can you repeat the base case?    │
+│                       ✓ Answered │
+├──────────────────────────────────┤
+│ ✋ Raised hands (3)    🔓 Open     │
+│ @ada_o · @kelechi · @user4821    │
+│ [Lower all]                      │
+└──────────────────────────────────┘
+```
+- Each question pops up showing **only the asker's username and profile picture** (or a default icon). No real name, email or phone is ever shown — so nobody knows who really asked unless the username gives it away.
+- Everyone in the room sees the question list and can upvote; the host sees it sorted by votes.
+- Raised hands are a signal only: the host sees who has a hand up (by username) and calls on them in the physical room. Remote listeners can't be heard; their hand simply tells the host they have something to ask.
+
+### 5.3b The AI panel (Wispr Notetaker style)
+```
+┌──────────────────────────────────┐
+│ ✨ AI · live                       │
+│ Notes so far                     │
+│ • Merge sort = divide & conquer  │
+│ • Complexity: O(n log n)         │
+│ • Exam hint at 10:03 ▸           │
+│                                  │
+│ Ask about this room…             │
+│ > What did he say about exams?   │
+│ He said merge sort complexity is │
+│ "important for your exam" (10:03 ▸)│
+└──────────────────────────────────┘
+```
+- **Live notes** that update every few minutes (key points, definitions, anything the speaker flags as important).
+- **Ask in real time:** any listener can ask the AI about what has been said so far; answers quote the transcript with tappable timestamps. Private to that listener — never shown to the host or room.
 - System markers in the feed: "Session started", "Speaker paused", "Question answered ▸", "Session ended".
 
 ### 5.4 After the session
@@ -328,7 +380,8 @@ The STT provider returns a stream of words with timestamps. The transcription wo
 - A new message starts after a **pause ≥ ~1.2 s**, or when the current one passes **~3 sentences / ~40 words**, or when the **speaker changes**.
 - While speech continues, the current message is sent as **live updates** (`final:false`, same `msg_id`, higher `rev`) so it "types in". Updates are throttled to at most ~4 per second per session.
 - When the message closes, a **final** version is sent and stored.
-- Speaker names are exact: each speaker publishes their **own** audio track, and the worker runs one STT stream per track. (If two people share one mic, optional diarization can label them "Speaker 2".)
+- **Only the host's audio track is accepted.** LiveKit tokens give publish rights to the host alone; every listener token is subscribe-only, so no one else can send audio even with a modified app.
+- If the host's mic picks up another voice (e.g. someone in the hall asking a question aloud), speaker diarization labels it as "Voice 2" instead of putting it under the host's name — like Wispr Notetaker identifying speakers in a meeting.
 
 Message format on the wire:
 ```json
@@ -354,13 +407,31 @@ Data use: ~150 words/minute ≈ a few hundred bytes/second even with live update
 4. The speaker's local backup recording is uploaded if the live audio had gaps (§9).
 5. Job queue runs the **end-of-session pipeline**: tidy transcript (punctuation, paragraphs), AI summary and key points, references, embeddings for AI chat, pre-built full-transcript export (DOCX + PDF). Results appear on the session page; followers get a push notification.
 
-### 8.6 Anonymous questions
-- A listener submits a question (optionally attached to a specific message: "❓ Ask about this").
-- The API stores it with `author_id` (needed for abuse handling) but **never returns the author to anyone** — not to the speaker, not to other listeners. Question responses have no author field at all.
-- Others **upvote**; the speaker sees a live queue sorted by votes (Centrifugo channel `session:{id}:questions`).
-- AI **groups duplicates** ("12 people asked something similar") so the speaker sees 5 questions, not 80.
-- Speaker marks *answered*; a marker appears in the feed at that moment so listeners can jump to the answer.
-- Rate limits (e.g. 1 question / 30 s per person), abuse filter, report button. The speaker can turn questions off for a session.
+### 8.6 Questions (username-only)
+- A listener submits a question (optionally attached to a specific message: "❓ Ask the host about this").
+- The question is published to everyone in the room (Centrifugo channel `session:{id}:questions`) with **only `username` and `avatar_url`**. The API never sends real name, email or phone for an asker to anyone, including the host.
+- Usernames are chosen by the user at sign-up (e.g. `@quietfox`), are unique, and can't be an email or phone number. Profile pictures are optional.
+- Others **upvote**; the host sees the queue sorted by votes.
+- AI **groups duplicates** ("12 people asked something similar") so the host sees 5 questions, not 80.
+- Host marks *answered*; a marker appears in the feed at that moment so listeners can jump to the answer.
+- Rate limits (e.g. 1 question / 30 s per person), abuse word filter, report button.
+
+### 8.6a Raised hands
+- A listener taps ✋; the host's hand list updates live (`session:{id}:hands`), showing username + picture.
+- The listener can lower their hand; the host can lower one or all hands.
+- Hands auto-lower after a set time (e.g. 10 min) so the list stays current.
+
+### 8.6b Host controls (anti-abuse)
+| Control | Effect |
+|---|---|
+| Lock / open questions | Locked: the Ask button is disabled for everyone; existing questions stay visible (or can be hidden). |
+| Lock / open hands | Same for raised hands. |
+| Room features on/off | Per room: questions, hands, live audio for listeners, AI panel, exports, replay afterwards. |
+| Hide a question | Removes it for everyone. |
+| Remove a user | Kicks them from the room and blocks rejoining that room; they can be blocked from the host's channel. |
+| Pause / End | Pause stops transcription; End closes the room. |
+
+All controls are enforced **on the server** (the API and Centrifugo reject actions from locked rooms), not just hidden in the app.
 
 ### 8.7 Save, notes and export
 - **Save** (⭐) any message; saved messages collect in "My saves" for that session.
@@ -376,7 +447,8 @@ Data use: ~150 words/minute ≈ a few hundred bytes/second even with live update
 ### 8.8 AI features
 | Feature | When it runs | Shared or per-person | Cost control |
 |---|---|---|---|
-| "Summary so far" | Every ~5 min during the session | **Shared** — computed once per session, sent to all | One LLM call per session per 5 min regardless of audience size |
+| "Summary so far" + live notes | Every ~3–5 min during the session | **Shared** — computed once per session, sent to all | One LLM call per session per few minutes regardless of audience size |
+| Ask the AI in real time | On demand during the session | Per person | Transcript-so-far as a cached prompt prefix, extended as the session grows; common questions cached |
 | End-of-session summary, key points, references | Once, after the session | **Shared** | Cached forever |
 | "Explain this message" | On demand | Per person, **cached by (message, prompt)** | Second person asking the same thing gets the cached answer |
 | Chat with the session (and later, a whole channel) | On demand | Per person | Transcript in a **cached prompt prefix**; long channels use pgvector retrieval |
@@ -422,21 +494,24 @@ Everyone must have an account. **Pricing is not decided yet**; the design only m
 ## 11. Data model (core tables)
 
 ```
-users(id, email, name, avatar_key, google_id, org_id NULL, created_at, banned_at)
+users(id, email, name /* private */, username UNIQUE /* public */, avatar_key NULL,
+      google_id, org_id NULL, created_at, banned_at)
 orgs(id, name, kind[university|church|company|other], domain)
 channels(id, owner_id, org_id NULL, name, handle, avatar_key, visibility)     -- "CSE 312", "Sunday Service"
 channel_follows(user_id, channel_id)
 sessions(id, channel_id NULL, title, host_id, status[scheduled|live|paused|ended],
          visibility[public|link_only], passcode_hash NULL, join_code, livekit_room,
-         started_at, ended_at, stt_provider, recording_key, replay_visibility)
-session_speakers(session_id, user_id, display_name)
+         started_at, ended_at, stt_provider, recording_key, replay_visibility,
+         questions_open bool, hands_open bool, features jsonb)     -- host controls
+session_bans(session_id, user_id, created_at)
+raised_hands(session_id, user_id, raised_at, lowered_at NULL)
 session_listeners(session_id, user_id, first_joined_at, last_seen_at)          -- "recent sessions"
 messages(session_id, seq, msg_id, speaker_id, t_start_ms, t_end_ms, text, recovered bool)
    -- partitioned by month; full-text index on text
 message_saves(user_id, session_id, msg_id, created_at)
 transcript_chunks(session_id, chunk_no, text, embedding vector)               -- AI chat retrieval
 summaries(session_id, kind[rolling|final|key_points|references], content, model, created_at)
-questions(id, session_id, msg_id NULL, author_id /* never exposed */, text, cluster_id,
+questions(id, session_id, msg_id NULL, author_id /* only username+avatar exposed */, text, cluster_id,
           upvotes, status[open|answered|hidden], answered_at_ms)
 question_votes(question_id, user_id)
 notes(id, user_id, session_id, body, anchors jsonb, updated_at)
@@ -489,8 +564,9 @@ The **only cost that grows with listeners is live audio**. Text, transcription a
 
 - All traffic over TLS; LiveKit media encrypted (DTLS-SRTP).
 - Short-lived tokens: Centrifugo and LiveKit tokens per session per user (15 min, renewable).
-- No approval step, but: link-only sessions aren't listed; optional passcode; speaker can **remove/block** a disruptive listener from questions; sessions can be ended or replays hidden at any time.
-- Anonymity: question author IDs live only in the `questions` table; no API, log line, analytics event or dashboard shows them by default. Revealing an author requires an explicit abuse process (open question Q1).
+- No approval step, but: link-only sessions aren't listed; optional passcode; host controls in §8.6b; sessions can be ended or replays hidden at any time.
+- **Publish rights:** only the host's LiveKit token can publish audio; only the transcription worker can publish to the feed channel. Listener tokens are subscribe-only, so the "only the host speaks" rule can't be bypassed.
+- **Identity in questions and hands:** only username + profile picture are ever sent to other users. Real name, email and phone stay private to the account and platform administrators (for abuse reports and legal requests).
 - Recording consent: speakers accept terms that sessions are recorded and transcribed; listeners see "This session is being transcribed and recorded".
 - NDPA (Nigeria Data Protection Act 2023): privacy policy, data export/delete, processing agreements with STT/LLM providers (no training on our data).
 - Abuse: rate limits, word filters, report/hide, bans.
@@ -523,7 +599,7 @@ The **only cost that grows with listeners is live audio**. Text, transcription a
 | Phase | Scope | Exit criterion |
 |---|---|---|
 | **0. Accuracy test (1–2 weeks)** | Record 5–10 real sessions (lectures, a church service, a seminar; different speakers/accents/venues); run through Deepgram and AssemblyAI (and Wispr if an API is confirmed); hand-check word error rate | Pick provider; know realistic accuracy |
-| **1. Pilot MVP (6–8 weeks)** | Accounts, start-like-Zoom, Live now/search/link/QR, chat-style feed, late-join catch-up, save, anonymous questions, notes, past sessions, DOCX/PDF export, end-of-session AI summary, AI chat. Free for everyone. | 2–3 real speakers (e.g. 2 large courses + 1 church/seminar), 3–4 weeks |
+| **1. Pilot MVP (6–8 weeks)** | Accounts, start-like-Zoom, Live now/search/link/QR, chat-style feed, late-join catch-up, save, questions + raised hands with host lock controls, notes, past sessions, DOCX/PDF export, live AI notes + ask-AI, end-of-session AI summary, AI chat. Free for everyone. | 2–3 real speakers (e.g. 2 large courses + 1 church/seminar), 3–4 weeks |
 | **2. Monetise** | Decide pricing from pilot data; switch on plans, Paystack, live audio limits | First paying customers |
 | **3. Scale** | Self-hosted LiveKit, organisation plans, analytics, slides upload, translation | Multiple organisations |
 
@@ -538,5 +614,6 @@ The **only cost that grows with listeners is live audio**. Text, transcription a
 
 ## 19. Open questions for the owner
 
-- **Q1. How anonymous is anonymous?** Proposed: hidden from speaker and audience always; platform admins can reveal an author only through a formal abuse report. Alternative: nobody, ever.
-- **Q2. Pricing** — deferred by the owner; to be decided from pilot data (§10).
+- ~~Q1. How anonymous is anonymous?~~ **Decided:** questions and hands show username + profile picture only (§8.6).
+- ~~Q2. Who may create rooms?~~ **Decided:** anyone with an account.
+- **Q3. Pricing** — deferred by the owner; to be decided from pilot data (§10).
