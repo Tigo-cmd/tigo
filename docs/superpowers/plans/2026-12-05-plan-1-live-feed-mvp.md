@@ -1,4 +1,4 @@
-# Plan 1 — Live Feed MVP Implementation Plan
+# Backrow — Plan 1: Live Feed MVP Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -29,7 +29,7 @@ Plans 2–6 are written when the previous plan lands, so they can use real inter
 
 ## Repository
 
-Build in a **new repository** (name TBD by owner), not in `tigo`. All paths below are relative to that repo's root.
+Build in the new private repository **`backrow`**, not in `tigo`. All paths below are relative to that repo's root.
 
 ```
 apps/api/          Fastify API (auth, rooms, tokens)

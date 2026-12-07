@@ -1,6 +1,6 @@
-# Live Speech Transcription for Large Audiences — System Design
+# Backrow — Live Speech Transcription for Large Audiences: System Design
 
-Working name: **TBD**. Status: draft v3 for review. Last updated: 2026-12-05.
+Name: **Backrow** — "Even the back row gets every word." Status: draft v3 for review. Last updated: 2026-12-05.
 
 > This product is unrelated to the `tigo` language in this repository. The document lives here only
 > until the product gets its own repository.
