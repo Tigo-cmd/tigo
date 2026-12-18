@@ -38,7 +38,8 @@ Prototype only: sample data, no real payments, uploads or accounts.
 - Edit the homepage sponsor banner.
 
 ## My calls (not from the client)
-- Fictional film titles and generated poster art, so nothing infringes copyright.
+- Fictional film titles and generated poster art, so nothing infringes copyright. The art is drawn by `tools/` and can be swapped for real posters file by file.
+- The look follows cinejoy.pk's layout (full-screen hero carousel, frosted pill nav, Top 10 with outlined numbers, poster rails). Only the layout is borrowed: no Cinejoy branding or assets.
 - The player plays an animated stand-in scene, not a real film.
 - Creator pool shown as 50% of net subscription revenue, as an example to agree on.
 - A "Viewing as" switch at the top shows each plan's ad behaviour in seconds.

@@ -1,0 +1,151 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Bebas;src:url(node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2)}
+@font-face{font-family:Anton;src:url(node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2)}
+@font-face{font-family:Playfair;font-weight:700;src:url(node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2)}
+@font-face{font-family:Playfair;font-weight:900;font-style:italic;src:url(node_modules/@fontsource/playfair-display/files/playfair-display-latin-900-italic.woff2)}
+@font-face{font-family:Cormorant;font-weight:600;src:url(node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2)}
+@font-face{font-family:Oswald;font-weight:500;src:url(node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff2)}
+@font-face{font-family:Oswald;font-weight:300;src:url(node_modules/@fontsource/oswald/files/oswald-latin-300-normal.woff2)}
+@font-face{font-family:Inter;font-weight:800;src:url(node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2)}
+body{margin:0;background:#000}
+</style></head><body><canvas id="c"></canvas><script>
+let R;
+const rng = s => { let a = 0; for (const ch of s) a = (a * 31 + ch.charCodeAt(0)) | 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function grad(c, w, h, stops, x0 = 0, y0 = 0, x1 = 0, y1 = h) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
+function glow(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+function bokeh(c, w, h, n, hues, y0, y1, rmin, rmax) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const x = R() * w, y = lerp(y0, y1, R()), r = lerp(rmin, rmax, R() ** 2), hu = hues[Math.floor(R() * hues.length)]; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hsl(hu, 90, 70, .5)); g.addColorStop(.6, hsl(hu, 90, 60, .25)); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.restore(); }
+function person(C, x, y, s, o = {}) { // feet at (x,y), height s
+  const L = document.createElement('canvas'); L.width = C.canvas.width; L.height = C.canvas.height; const c = L.getContext('2d');
+  c.save(); c.translate(x, y); c.fillStyle = o.col || '#050506';
+  const hw = s * 0.13; c.beginPath();
+  c.arc(0, -s * 0.9, s * 0.075, 0, 7); c.fill();
+  if (o.wrap) { c.beginPath(); c.ellipse(0, -s * 0.97, s * 0.11, s * 0.07, 0, 0, 7); c.fill(); }
+  c.beginPath(); c.moveTo(-s * 0.035, -s * 0.84); c.lineTo(s * 0.035, -s * 0.84); c.lineTo(hw, -s * 0.78);
+  c.quadraticCurveTo(hw * 1.15, -s * 0.6, hw * (o.dress ? 1.6 : 1.0), o.dress ? -s * 0.02 : -s * 0.45);
+  if (!o.dress) { c.lineTo(hw * 0.9, -s * 0.45); c.lineTo(hw * 0.75, 0); c.lineTo(hw * 0.2, 0); c.lineTo(0, -s * 0.4); c.lineTo(-hw * 0.2, 0); c.lineTo(-hw * 0.75, 0); c.lineTo(-hw * 0.9, -s * 0.45); }
+  else { c.lineTo(-hw * 1.6, -s * 0.02); }
+  c.lineTo(-hw * (o.dress ? 1.6 : 1.0), o.dress ? -s * 0.02 : -s * 0.45); c.quadraticCurveTo(-hw * 1.15, -s * 0.6, -hw, -s * 0.78); c.closePath(); c.fill();
+  if (o.rim) { c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(o.rimSide > 0 ? hw * 1.6 : -hw * 1.6, 0, 0, 0); g.addColorStop(0, o.rim); g.addColorStop(.45, 'transparent'); c.fillStyle = g; c.fillRect(-hw * 3, -s * 1.1, hw * 6, s * 1.2); }
+  c.restore(); C.drawImage(L, 0, 0);
+}
+function profile(C, x, y, s, col, rim) { // large head-and-shoulders profile facing right, chin at (x,y)
+  const L = document.createElement('canvas'); L.width = C.canvas.width; L.height = C.canvas.height; const c = L.getContext('2d');
+  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = col; c.beginPath();
+  c.moveTo(-0.9, 1.2); c.bezierCurveTo(-0.9, 0.6, -0.45, 0.45, -0.25, 0.35); c.lineTo(-0.2, 0.05);
+  c.bezierCurveTo(-0.05, 0.02, 0.1, 0.02, 0.12, -0.02); c.bezierCurveTo(0.15, -0.06, 0.12, -0.1, 0.16, -0.13);
+  c.bezierCurveTo(0.2, -0.16, 0.17, -0.2, 0.18, -0.22); c.bezierCurveTo(0.26, -0.28, 0.27, -0.33, 0.2, -0.4);
+  c.bezierCurveTo(0.2, -0.55, 0.16, -0.7, 0.1, -0.78); c.bezierCurveTo(0.0, -1.0, -0.45, -1.05, -0.62, -0.85);
+  c.bezierCurveTo(-0.8, -0.65, -0.78, -0.35, -0.62, -0.15); c.bezierCurveTo(-0.55, -0.02, -0.55, 0.2, -0.6, 0.3);
+  c.bezierCurveTo(-1.2, 0.5, -1.5, 0.8, -1.5, 1.2); c.closePath(); c.fill();
+  if (rim) { c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(0.3, 0, -0.1, 0); g.addColorStop(0, rim); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(-2, -1.2, 3, 3); }
+  c.restore(); C.drawImage(L, 0, 0);
+}
+function skyline(c, w, base, hmax, col, lights, lh) { let x = -10; const bs = []; while (x < w) { const bw = lerp(w * 0.03, w * 0.09, R()), bh = lerp(hmax * 0.25, hmax, R() ** 1.4); bs.push([x, bw, bh]); c.fillStyle = col; c.fillRect(x, base - bh, bw + 1, bh); if (R() < 0.15) c.fillRect(x + bw * 0.45, base - bh - hmax * 0.15, bw * 0.08, hmax * 0.15); x += bw; }
+  if (lights) for (const [bx, bw, bh] of bs) for (let yy = base - bh + 6; yy < base - 4; yy += lh * 2.2) for (let xx = bx + 4; xx < bx + bw - 4; xx += lh * 1.8) if (R() < lights) { c.fillStyle = hsl(40 + R() * 20, 90, 70 + R() * 20, .55 + R() * .4); c.fillRect(xx, yy, lh, lh * 1.2); } }
+function hills(c, w, h, base, amp, col, seed) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += w / 60) c.lineTo(x, base - amp * (0.5 + 0.5 * Math.sin(x / w * 6 + seed) * Math.cos(x / w * 2.3 + seed * 2))); c.lineTo(w, h); c.fill(); }
+function rays(c, x, y, n, len, col) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = Math.PI * (0.25 + 0.5 * R()), sp = 0.03 + R() * 0.05; c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a - sp) * len, y + Math.sin(a - sp) * len); c.lineTo(x + Math.cos(a + sp) * len, y + Math.sin(a + sp) * len); c.fill(); } c.restore(); }
+
+const SCENES = {
+  city(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 200, 60, 6)], [.55, hsl(p.h + 230, 50, 14)], [1, hsl(p.h, 70, 30)]]); c.fillRect(0, 0, w, h);
+    glow(c, w * .5, h * .62, w * .9, hsl(p.h, 90, 50, .35)); skyline(c, w, h * .68, h * .32, hsl(p.h + 220, 40, 6), .3, Math.max(2, w / 260));
+    bokeh(c, w, h, 70, [p.h, p.h + 20, 40, 200], h * .55, h * .95, w * .01, w * .06);
+    c.fillStyle = grad(c, w, h, [[0, 'transparent'], [1, '#000']], 0, h * .7, 0, h); c.fillRect(0, h * .7, w, h * .3);
+    person(c, w * (p.fx || .5), h * .98, h * .62, { rim: hsl(p.h + 10, 100, 60, .7), rimSide: 1, dress: p.dress }); },
+  sunset(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 250, 50, 18)], [.45, hsl(p.h + 10, 80, 45)], [.7, hsl(p.h + 35, 95, 65)]]); c.fillRect(0, 0, w, h);
+    const sy = h * .58; glow(c, w * .5, sy, w * .7, hsl(p.h + 40, 100, 70, .8)); c.fillStyle = hsl(p.h + 45, 100, 88); c.beginPath(); c.arc(w * .5, sy, Math.min(w, h) * .16, 0, 7); c.fill();
+    hills(c, w, h, h * .68, h * .06, hsl(p.h + 10, 50, 22), 1); hills(c, w, h, h * .76, h * .05, hsl(p.h, 50, 12), 3); hills(c, w, h, h * .86, h * .04, '#070508', 5);
+    person(c, w * .44, h * .9, h * .3, { dress: 1, wrap: 1 }); person(c, w * .56, h * .9, h * .33, {}); },
+  water(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 220, 40, 10)], [.5, hsl(p.h + 20, 60, 42)], [.56, hsl(p.h + 30, 80, 70)], [.57, hsl(p.h + 20, 40, 25)], [1, hsl(p.h + 220, 50, 5)]]); c.fillRect(0, 0, w, h);
+    glow(c, w * .6, h * .5, w * .6, hsl(p.h + 35, 100, 70, .5)); skyline(c, w, h * .565, h * .06, hsl(p.h + 220, 30, 10), 0, 2);
+    c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 70; i++) { const y = lerp(h * .58, h, (i / 70) ** 1.5), len = w * lerp(.25, .02, i / 70) * (0.5 + R()); c.fillStyle = hsl(p.h + 35, 100, 75, .25 * (1 - i / 70)); c.fillRect(w * .6 - len / 2 + (R() - .5) * w * .1, y, len, Math.max(1, h * .003)); } c.restore();
+    c.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 4; i++) c.fillRect(0, h * (.5 + i * .02), w, h * .015);
+    const cx = w * .42, cy = h * .72; c.fillStyle = '#040405'; c.beginPath(); c.moveTo(cx - w * .2, cy); c.quadraticCurveTo(cx, cy + h * .05, cx + w * .2, cy - h * .01); c.lineTo(cx + w * .18, cy - h * .005); c.quadraticCurveTo(cx, cy + h * .02, cx - w * .2, cy); c.fill();
+    person(c, cx + w * .05, cy, h * .2, {}); c.strokeStyle = '#040405'; c.lineWidth = Math.max(2, w * .006); c.beginPath(); c.moveTo(cx + w * .02, cy - h * .2); c.lineTo(cx + w * .12, cy + h * .06); c.stroke(); },
+  desert(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 15, 50, 60)], [.6, hsl(p.h + 25, 70, 75)], [1, hsl(p.h + 10, 60, 40)]]); c.fillRect(0, 0, w, h);
+    const sx = w * (.2 + R() * .6), sy = h * (.18 + R() * .2); glow(c, sx, sy, w * .6, hsl(p.h + 40, 100, 90, .7)); c.fillStyle = hsl(p.h + 40, 100, 95, .9); c.beginPath(); c.arc(sx, sy, Math.min(w, h) * (.05 + R() * .06), 0, 7); c.fill(); if (p.moons) { c.fillStyle = hsl(p.h + 20, 60, 85, .8); c.beginPath(); c.arc(sx - w * .2, sy + h * .06, Math.min(w, h) * .025, 0, 7); c.fill(); }
+    for (let k = 0; k < 4; k++) hills(c, w, h, h * (.6 + k * .1), h * .05, hsl(p.h + 15, 55 - k * 5, 55 - k * 12), k * 2.1);
+    c.fillStyle = hsl(p.h + 30, 60, 85, .25); c.fillRect(0, 0, w, h);
+    if (p.two) { person(c, w * .42, h * .88, h * .3, { dress: 1, wrap: 1, col: hsl(p.h, 40, 12) }); person(c, w * .55, h * .88, h * .33, { col: hsl(p.h, 40, 10) }); } else person(c, w * (.3 + R() * .4), h * .88, h * (.3 + R() * .15), { dress: p.dress, wrap: p.wrap, col: hsl(p.h, 40, 12) }); },
+  neon(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, '#05040a'], [1, hsl(p.h + 240, 50, 12)]]); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) { const x = R() * w, y = h * (.08 + R() * .4), sw = w * (.03 + R() * .04), sh = h * (.15 + R() * .25), hu = [p.h, p.h + 160, 320, 190][i % 4]; glow(c, x + sw / 2, y + sh / 2, sh * .8, hsl(hu, 100, 55, .35)); c.fillStyle = hsl(hu, 100, 65); c.fillRect(x, y, sw, sh); c.fillStyle = hsl(hu, 100, 90); c.fillRect(x + sw * .3, y + sh * .05, sw * .4, sh * .9);
+      c.globalAlpha = .25; c.fillStyle = hsl(hu, 100, 60); c.fillRect(x, h * .75 + (h * .75 - y - sh) * -0.1, sw, sh * .6); c.globalAlpha = 1; }
+    c.fillStyle = grad(c, w, h, [[0, 'rgba(0,0,0,.2)'], [1, 'rgba(0,0,0,.85)']], 0, h * .7, 0, h); c.fillRect(0, h * .7, w, h * .3);
+    c.save(); c.globalAlpha = .35; c.strokeStyle = '#9ab'; c.lineWidth = 1; for (let i = 0; i < 160; i++) { const x = R() * w, y = R() * h; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y + h * .03); c.stroke(); } c.restore();
+    person(c, w * .5, h * .96, h * .5, { rim: hsl(p.h, 100, 65, .8), rimSide: -1 }); },
+  lanterns(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 230, 60, 6)], [1, hsl(p.h + 250, 50, 18)]]); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) { const x = R() * w, y = h * R() * .75, s = lerp(w * .008, w * .04, R() ** 2); glow(c, x, y, s * 5, hsl(p.h + 25, 100, 60, .35)); c.fillStyle = hsl(p.h + 30, 100, 70); c.beginPath(); c.ellipse(x, y, s, s * 1.3, 0, 0, 7); c.fill(); c.fillStyle = hsl(p.h + 40, 100, 90); c.beginPath(); c.ellipse(x, y + s * .3, s * .5, s * .6, 0, 0, 7); c.fill(); }
+    hills(c, w, h, h * .9, h * .02, '#040306', 2); person(c, w * .5, h * .9, h * .2, { dress: 1 }); },
+  portrait(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h, 70, 40)], [1, hsl(p.h + 30, 70, 10)]], 0, 0, w, h); c.fillRect(0, 0, w, h);
+    glow(c, w * .85, h * .25, w * .8, hsl(p.h + 30, 100, 70, .6)); rays(c, w * 1.05, h * -0.05, 12, w * 1.6, hsl(p.h + 40, 100, 80, .05));
+    profile(c, w * .52, h * .58, Math.min(w, h * .66) * .55, '#060406', hsl(p.h + 35, 100, 75, .9));
+    bokeh(c, w, h, 25, [p.h + 30], 0, h * .5, w * .01, w * .04); },
+  market(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 20, 60, 55)], [1, hsl(p.h, 60, 15)]]); c.fillRect(0, 0, w, h);
+    rays(c, w * .8, -h * .05, 14, h * 1.4, hsl(p.h + 40, 100, 85, .08));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const x = w * (i / 8) + (R() - .5) * w * .05, y = h * (.45 + r * .12), u = w * (.12 - r * .02); c.fillStyle = hsl(p.h + [0, 180, 40, 330][(i + r) % 4], 50, 22 - r * 4); c.beginPath(); c.moveTo(x - u, y); c.quadraticCurveTo(x, y - u * .5, x + u, y); c.fill(); c.fillRect(x - 1, y, 2, h * .2); }
+    for (let i = 0; i < 18; i++) person(c, R() * w, h * (.82 + R() * .1), h * (.18 + R() * .1), { col: hsl(p.h, 30, 6 + R() * 6), dress: R() < .5, wrap: R() < .4 });
+    person(c, w * .5, h * 1.02, h * .6, { col: '#050405', rim: hsl(p.h + 40, 100, 70, .6), rimSide: 1 }); },
+  road(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h + 220, 40, 8)], [.5, hsl(p.h + 10, 60, 30)], [.52, '#0a0a0e'], [1, '#020203']]); c.fillRect(0, 0, w, h);
+    glow(c, w * .5, h * .5, w * .5, hsl(p.h + 20, 100, 60, .5)); hills(c, w, h, h * .52, h * .05, hsl(p.h + 230, 30, 8), 1.5);
+    c.fillStyle = '#111116'; c.beginPath(); c.moveTo(w * .47, h * .52); c.lineTo(w * .53, h * .52); c.lineTo(w * 1.1, h); c.lineTo(-w * .1, h); c.fill();
+    c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; c.strokeStyle = i % 2 ? hsl(0, 100, 55, .7) : hsl(45, 100, 80, .7); c.lineWidth = w * .006; c.beginPath(); c.moveTo(w * (.5 + side * .01), h * .53); c.lineTo(w * (.5 + side * (.2 + i * .06)), h); c.stroke(); } c.restore();
+    c.strokeStyle = 'rgba(255,220,120,.6)'; c.setLineDash([h * .03, h * .03]); c.lineWidth = w * .004; c.beginPath(); c.moveTo(w * .5, h * .53); c.lineTo(w * .5, h); c.stroke(); c.setLineDash([]); },
+  rain(c, w, h, p) { SCENES.city(c, w, h, { ...p, fx: .7 }); c.fillStyle = 'rgba(20,30,50,.35)'; c.fillRect(0, 0, w, h);
+    c.save(); c.globalAlpha = .5; for (let i = 0; i < 300; i++) { const x = R() * w, y = R() * h, l = h * (.02 + R() * .05); c.strokeStyle = 'rgba(200,220,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l * .15, y + l); c.stroke(); } c.restore();
+    for (let i = 0; i < 40; i++) { const x = R() * w, y = R() * h, r = w * (.003 + R() * .01); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } },
+  party(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, hsl(p.h, 70, 20)], [1, hsl(p.h + 300, 60, 8)]]); c.fillRect(0, 0, w, h);
+    bokeh(c, w, h, 90, [p.h, p.h + 40, 50, 320], 0, h * .7, w * .01, w * .05); rays(c, w * .5, -h * .1, 10, h * 1.3, hsl(p.h + 40, 100, 80, .06));
+    for (let i = 0; i < 26; i++) { c.save(); c.translate(R() * w, R() * h * .6); c.rotate(R() * 6); c.fillStyle = hsl([50, 330, 190, p.h][i % 4], 90, 60, .8); c.fillRect(0, 0, w * .012, w * .006); c.restore(); }
+    [[.25, .34, 1], [.42, .4, 0], [.6, .38, 1], [.78, .33, 0]].forEach(([x, s, d]) => person(c, w * x, h * 1.0, h * s * 1.5, { dress: d, wrap: d, rim: hsl(p.h + 40, 100, 70, .6), rimSide: x < .5 ? -1 : 1 })); },
+  library(c, w, h, p) { c.fillStyle = hsl(p.h + 220, 30, 5); c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 7; r++) { const y = h * (.05 + r * .12); c.fillStyle = hsl(p.h, 30, 9); c.fillRect(0, y + h * .1, w, h * .015); let x = 0; while (x < w) { const bw = w * (.012 + R() * .02), bh = h * (.06 + R() * .035); c.fillStyle = hsl(p.h + R() * 40 - 20, 30 + R() * 30, 10 + R() * 14); c.fillRect(x, y + h * .1 - bh, bw - 1, bh); x += bw; } }
+    glow(c, w * .3, h * .65, w * .6, hsl(p.h + 40, 100, 60, .55)); c.fillStyle = hsl(p.h + 40, 100, 75); c.beginPath(); c.moveTo(w * .22, h * .6); c.lineTo(w * .38, h * .6); c.lineTo(w * .33, h * .54); c.lineTo(w * .27, h * .54); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, h * .78, w, h * .22); person(c, w * .62, h * 1.0, h * .55, { rim: hsl(p.h + 40, 100, 70, .7), rimSide: -1 }); },
+  juice(c, w, h, p) { c.fillStyle = grad(c, w, h, [[0, '#ff9a1f'], [1, '#d9360b']], 0, 0, w, h); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) { const x = R() * w, y = R() * h, r = h * (.06 + R() * .2); c.fillStyle = `rgba(255,255,255,${.05 + R() * .1})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    for (let i = 0; i < 3; i++) { const x = w * (.62 + i * .1), y = h * (.5 + (i % 2) * .08), r = h * .16; c.fillStyle = '#ffb347'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = '#fff4'; c.lineWidth = h * .01; for (let k = 0; k < 8; k++) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(k * .785) * r * .9, y + Math.sin(k * .785) * r * .9); c.stroke(); } c.strokeStyle = '#fff8'; c.lineWidth = h * .015; c.beginPath(); c.arc(x, y, r * .92, 0, 7); c.stroke(); } },
+};
+
+function grain(c, w, h, amt) { const d = c.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const n = (R() - .5) * amt; a[i] += n; a[i + 1] += n; a[i + 2] += n; } c.putImageData(d, 0, 0); }
+function vignette(c, w, h, s = .75) { const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .75); g.addColorStop(0, 'transparent'); g.addColorStop(1, `rgba(0,0,0,${s})`); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+function fitText(c, t, font, maxW, size) { c.font = font.replace('%', size); while (c.measureText(t).width > maxW && size > 10) { size -= 2; c.font = font.replace('%', size); } return size; }
+const FONTS = { bebas: '%px Bebas', anton: '%px Anton', playfair: '700 %px Playfair', pitalic: 'italic 900 %px Playfair', corm: '600 %px Cormorant', inter: '800 %px Inter', oswald: '500 %px Oswald' };
+
+function titleBlock(c, w, y, p, scale = 1, color = '#fff') {
+  const f = FONTS[p.font || 'bebas']; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  const words = p.t.toUpperCase() === p.t || ['bebas', 'anton', 'oswald', 'inter'].includes(p.font) ? p.t.toUpperCase() : p.t;
+  const lines = words.length > 14 && words.includes(' ') ? (() => { const ws = words.split(' '), m = Math.ceil(ws.length / 2); return [ws.slice(0, m).join(' '), ws.slice(m).join(' ')]; })() : [words];
+  let size = 9999; lines.forEach(l => size = Math.min(size, fitText(c, l, f, w * .86, w * .22 * scale)));
+  c.font = f.replace('%', size); c.fillStyle = color; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = size * .25;
+  if (['bebas', 'anton', 'oswald'].includes(p.font || 'bebas')) c.letterSpacing = size * .04 + 'px';
+  lines.forEach((l, i) => c.fillText(l, w / 2, y + i * size * .95)); c.shadowBlur = 0; c.letterSpacing = '0px';
+  return size * lines.length;
+}
+
+window.poster = (p, w, h) => {
+  const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); R = rng(p.id);
+  SCENES[p.scene](c, w, h, p); vignette(c, w, h, .7);
+  c.fillStyle = grad(c, w, h, [[0, 'transparent'], [1, 'rgba(0,0,0,.85)']], 0, h * .6, 0, h); c.fillRect(0, h * .6, w, h * .4);
+  c.fillStyle = grad(c, w, h, [[0, 'rgba(0,0,0,.55)'], [1, 'transparent']], 0, 0, 0, h * .2); c.fillRect(0, 0, w, h * .2);
+  c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `300 ${w * .032}px Oswald`; c.letterSpacing = w * .006 + 'px';
+  c.fillText((p.tag || '').toUpperCase(), w / 2, h * .075); c.letterSpacing = '0px';
+  const ty = p.tpos === 'top' ? h * .2 : h * .8; titleBlock(c, w, ty, p, 1);
+  c.fillStyle = 'rgba(255,255,255,.5)'; c.font = `300 ${w * .02}px Oswald`; c.letterSpacing = w * .002 + 'px';
+  c.fillText((p.credit || 'A ZIVLO FILM').toUpperCase(), w / 2, h * .935); c.font = `500 ${w * .022}px Oswald`; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText('STREAMING ON ZIVLO', w / 2, h * .965); c.letterSpacing = '0px';
+  grain(c, w, h, 22); return cv.toDataURL('image/jpeg', .84);
+};
+window.backdrop = (p, w, h) => {
+  const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); R = rng(p.id + 'b');
+  SCENES[p.scene](c, w, h, { ...p, fx: .68 }); vignette(c, w, h, .5); grain(c, w, h, 16); return cv.toDataURL('image/jpeg', .82);
+};
+window.logo = (p, w, h) => {
+  const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
+  const f = FONTS[p.font || 'bebas']; const t = ['bebas', 'anton', 'oswald', 'inter'].includes(p.font || 'bebas') ? p.t.toUpperCase() : p.t;
+  let size = fitText(c, t, f, w * .96, h * .78); c.font = f.replace('%', size); c.textAlign = 'left'; c.textBaseline = 'middle';
+  if (['bebas', 'anton', 'oswald'].includes(p.font || 'bebas')) c.letterSpacing = size * .04 + 'px';
+  const g = c.createLinearGradient(0, h * .2, 0, h * .8); g.addColorStop(0, '#fff'); g.addColorStop(1, hsl(p.h + 30, 80, 80)); c.fillStyle = g; c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = size * .15;
+  c.fillText(t, w * .02, h * .5); return cv.toDataURL('image/png');
+};
+</script></body></html>

@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zivlo demo</title>
-<meta name="claude:search" content="Clickable demo of Zivlo, a movie streaming platform: a viewer app with Nollywood-first rows, subscription plans in Naira and dollars, a player with plan-based ads and a free preview limit, a creator studio with live earnings, uploads, ID verification and payouts, and an admin dashboard that approves films and creators. Dark cinematic look similar to streaming apps.">
+<meta name="claude:search" content="Clickable demo of Zivlo, a movie streaming platform: a viewer app with a full-screen hero carousel, Nollywood-first poster rows and a Top 10, subscription plans in Naira and dollars, a player with plan-based ads and a free preview limit, a creator studio with live earnings, uploads, ID verification and payouts, and an admin dashboard that approves films and creators. Dark glassy look similar to modern streaming apps.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="viewer">
 <header class="demo">
   <span class="tag">Demo</span>
-  <nav id="apps">
+  <nav id="apps" aria-label="Demo apps">
     <a href="#home" data-app="viewer">Viewer app</a>
     <a href="#studio" data-app="studio">Creator Studio</a>
     <a href="#admin" data-app="admin">Admin</a>
@@ -28,8 +28,8 @@
   </label>
 </header>
 <div id="bar"></div>
-<main id="view"><p class="loading">Loading Zivlo…</p></main>
-<footer class="foot">Zivlo demo · sample films, numbers and payments are made up for illustration</footer>
+<main id="view"><p class="loading wrap">Loading Zivlo…</p></main>
+<footer class="foot"><span class="logo">zivlo<b></b></span>Demo build. Films, posters, numbers and payments are samples for illustration.</footer>
 <div id="modal" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
