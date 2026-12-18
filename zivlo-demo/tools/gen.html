@@ -111,6 +111,14 @@ const SCENES = {
 function grain(c, w, h, amt) { const d = c.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const n = (R() - .5) * amt; a[i] += n; a[i + 1] += n; a[i + 2] += n; } c.putImageData(d, 0, 0); }
 function vignette(c, w, h, s = .75) { const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .75); g.addColorStop(0, 'transparent'); g.addColorStop(1, `rgba(0,0,0,${s})`); c.fillStyle = g; c.fillRect(0, 0, w, h); }
 function fitText(c, t, font, maxW, size) { c.font = font.replace('%', size); while (c.measureText(t).width > maxW && size > 10) { size -= 2; c.font = font.replace('%', size); } return size; }
+// Photo scene: cover-crop a real photo around a focal point (fx, fy), zoom z, optional CSS filter grade f.
+window.PH = {};
+window.loadPhotos = names => Promise.all(names.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = () => { PH[n] = i; ok(); }; i.onerror = no; i.src = 'photos/' + n + '.jpg'; })));
+function photoScene(c, w, h, p) {
+  const im = PH[p.ph], z = p.z || 1, s = Math.max(w / im.width, h / im.height) * z, sw = w / s, sh = h / s;
+  const sx = Math.min(Math.max(im.width * p.fx - sw / 2, 0), im.width - sw), sy = Math.min(Math.max(im.height * p.fy - sh / 2, 0), im.height - sh);
+  c.filter = p.f || 'none'; c.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); c.filter = 'none';
+}
 const FONTS = { bebas: '%px Bebas', anton: '%px Anton', playfair: '700 %px Playfair', pitalic: 'italic 900 %px Playfair', corm: '600 %px Cormorant', inter: '800 %px Inter', oswald: '500 %px Oswald' };
 
 function titleBlock(c, w, y, p, scale = 1, color = '#fff') {
@@ -126,7 +134,7 @@ function titleBlock(c, w, y, p, scale = 1, color = '#fff') {
 
 window.poster = (p, w, h) => {
   const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); R = rng(p.id);
-  SCENES[p.scene](c, w, h, p); vignette(c, w, h, .7);
+  (p.scene === 'photo' ? photoScene : SCENES[p.scene])(c, w, h, p); vignette(c, w, h, .7);
   c.fillStyle = grad(c, w, h, [[0, 'transparent'], [1, 'rgba(0,0,0,.85)']], 0, h * .6, 0, h); c.fillRect(0, h * .6, w, h * .4);
   c.fillStyle = grad(c, w, h, [[0, 'rgba(0,0,0,.55)'], [1, 'transparent']], 0, 0, 0, h * .2); c.fillRect(0, 0, w, h * .2);
   c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `300 ${w * .032}px Oswald`; c.letterSpacing = w * .006 + 'px';
@@ -138,7 +146,7 @@ window.poster = (p, w, h) => {
 };
 window.backdrop = (p, w, h) => {
   const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); R = rng(p.id + 'b');
-  SCENES[p.scene](c, w, h, { ...p, fx: .68 }); vignette(c, w, h, .5); grain(c, w, h, 16); return cv.toDataURL('image/jpeg', .82);
+  p.scene === 'photo' ? photoScene(c, w, h, p) : SCENES[p.scene](c, w, h, { ...p, fx: .68 }); vignette(c, w, h, .5); grain(c, w, h, 16); return cv.toDataURL('image/jpeg', .82);
 };
 window.logo = (p, w, h) => {
   const cv = document.getElementById('c'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
