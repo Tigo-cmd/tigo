@@ -38,7 +38,7 @@ Prototype only: sample data, no real payments, uploads or accounts.
 - Edit the homepage sponsor banner.
 
 ## My calls (not from the client)
-- Fictional film titles. Posters and banners are built from 11 Unsplash photos Tigo supplied (`tools/photos/`). Several films reuse a photo with a different crop and colour grade. `tools/specs.json` sets each film's photo, crop and grade. Photographer names still need to be added to the credits. Swap in the client's real posters file by file when they exist.
+- Fictional film titles. Posters and banners are built from 11 Unsplash photos Tigo supplied (`tools/photos/`), credited as "Unsplash" in the footer. Several films reuse a photo with a different crop and colour grade. `tools/specs.json` sets each film's photo, crop and grade.. Swap in the client's real posters file by file when they exist.
 - The look follows cinejoy.pk's layout (full-screen hero carousel, frosted pill nav, Top 10 with outlined numbers, poster rails). Only the layout is borrowed: no Cinejoy branding or assets.
 - The player plays an animated stand-in scene, not a real film.
 - Creator pool shown as 50% of net subscription revenue, as an example to agree on.
