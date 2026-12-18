@@ -20,7 +20,7 @@ Prototype only: sample data, no real payments, uploads or accounts.
 | Premium | ₦8,000 (client said 8,000–10,000) | No ads on videos |
 | All plans | | Sponsored banner on the homepage (premium too) |
 
-- Starter and Premium USD prices are not set by the client yet. The demo uses $1.99 and $7.99 as placeholders.
+- The client hasn't set dollar prices for Starter and Premium. The demo uses $1.99 and $7.99, which Tigo approved. Confirm them with the client.
 - Subscriptions go through Google Play / App Store only. The store keeps 15–30%, and the admin view shows that cut.
 - The client hoped for same-day money. Apple and Google pay out monthly, about 30–45 days after the month ends. The admin view says this so it can be raised with him.
 
